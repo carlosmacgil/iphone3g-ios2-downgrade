@@ -1,0 +1,8 @@
+build/
+out/
+*.ipsw
+*.dfu
+*.dmg
+*.img3
+*.log
+.DS_Store
