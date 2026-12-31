@@ -1,5 +1,6 @@
 import struct,subprocess,sys
-K='f6f00f9369bb19855b9a3d0a69e15a2d'; IV='661f05d1599967135b86e82e2377b58d'
+# usage: kernel.py d key:iv in out | e key:iv original payload out
+K,IV=sys.argv.pop(2).split(':')
 def aes(m,b): return subprocess.run(['/usr/bin/openssl','enc',m,'-aes-128-cbc','-nopad','-K',K,'-iv',IV],input=b,capture_output=True,check=True).stdout
 def tags(o):
     off=0x14; r=[]

@@ -1,0 +1,14 @@
+2eefc6421de5cf9409c5cc9c4688d5f35870679c  018-3783-2-nowipe.patch
+99810cb70ed3460e54e6b79dda5eed264c6e72c0  018-3783-2.patch
+186a56c6b2df3370314c61022a4b29e3ab6d0441  DeviceTree.n82ap.patch
+7c915dd200270703d10a0e8fd516dae8b7ecb5ac  Info.plist
+54ed2511e87139af568c0204465eecdcc2ccc90d  LLB.n82ap.RELEASE.patch
+3e303f9fe6f63f47713585a6a5db2fdf7ac1302c  Services.plist.patch
+1badb54520094bc16c7bdae35b748786b76dddbf  WTF.n82ap.RELEASE.patch
+cf65d9c80d8330ff747d105c5ab410c8e1147545  WTF.s5l8900xall.RELEASE.patch
+17f0ee5bac73e53dfc5eb98e45cd9c7c531b6a9e  fstab.patch
+1badb54520094bc16c7bdae35b748786b76dddbf  iBEC.n82ap.RELEASE.patch
+2e6bc42e05e732897a84be41fabc6b2b46247fd9  iBSS.n82ap.RELEASE.patch
+505f54de0f83f4d9bf1407b13664eca1875e38da  iBoot.n82ap.RELEASE.patch
+541bd43b929410f53611260fe64959cebf925475  kernelcache.release.patch
+5bee68181fbe5924ddd81f68f141c9f87e488bc1  lockdownd.patch

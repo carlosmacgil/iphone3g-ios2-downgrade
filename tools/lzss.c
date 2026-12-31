@@ -26,6 +26,7 @@ static void insert_node(int r){int i,p,cmp=1;uint8_t*key=&tb[r];p=N+1+key[0];rso
  dad[r]=dad[p];lson[r]=lson[p];rson[r]=rson[p];dad[lson[p]]=r;dad[rson[p]]=r; if(rson[dad[p]]==p)rson[dad[p]]=r; else lson[dad[p]]=r; dad[p]=NIL;}
 static void delete_node(int p){int q;if(dad[p]==NIL)return;if(rson[p]==NIL)q=lson[p];else if(lson[p]==NIL)q=rson[p];else{q=lson[p];if(rson[q]!=NIL){do{q=rson[q];}while(rson[q]!=NIL);rson[dad[q]]=lson[q];dad[lson[q]]=dad[q];lson[q]=lson[p];dad[lson[p]]=q;}rson[q]=rson[p];dad[rson[p]]=q;}
  dad[q]=dad[p]; if(rson[dad[p]]==p)rson[dad[p]]=q; else lson[dad[p]]=q; dad[p]=NIL;}
+static long skip_at=-1,nth=0; /* emit the n-th 3-byte match as a literal, to tune the output size */
 static int compress(uint8_t*dst,const uint8_t*src,int srclen){
  const uint8_t*se=src+srclen; uint8_t*d=dst; int i,c,len,r,s,last_match_length,code_buf_ptr; uint8_t code_buf[17],mask;
  init_tree(); code_buf[0]=0; code_buf_ptr=mask=1; s=0;r=N-F;
@@ -34,6 +35,7 @@ static int compress(uint8_t*dst,const uint8_t*src,int srclen){
  if(len==0)return 0;
  for(i=1;i<=F;i++)insert_node(r-i); insert_node(r);
  do{ if(match_length>len)match_length=len;
+  if(match_length==THRESHOLD+1&&skip_at>=0&&nth++==skip_at)match_length=1;
   if(match_length<=THRESHOLD){match_length=1;code_buf[0]|=mask;code_buf[code_buf_ptr++]=tb[r];}
   else{code_buf[code_buf_ptr++]=(uint8_t)match_position;code_buf[code_buf_ptr++]=(uint8_t)(((match_position>>4)&0xF0)|(match_length-(THRESHOLD+1)));}
   if((mask<<=1)==0){for(i=0;i<code_buf_ptr;i++)*d++=code_buf[i];code_buf[0]=0;code_buf_ptr=mask=1;}
@@ -52,5 +54,6 @@ int main(int argc,char**argv){ long n; if(argc<4){fprintf(stderr,"d in.complzss 
  if(argv[1][0]=='d'){ uint32_t ad=be(in+8),ul=be(in+12),cl=be(in+16); uint8_t*o=malloc(ul+16); int got=decompress(o,ul,in+0x180,cl);
    uint32_t a=adler(o,got); fprintf(stderr,"hdr adler %08x ulen %u clen %u -> got %d adler %08x %s\n",ad,ul,cl,got,a,a==ad?"OK":"BAD");
    FILE*f=fopen(argv[3],"wb");fwrite(o,1,got,f);fclose(f); return a==ad?0:2; }
+ if(argc>4)skip_at=atol(argv[4]);
  uint8_t*o=calloc(1,n*2+0x200); int cl=compress(o+0x180,in,n); memcpy(o,"complzss",8); wbe(o+8,adler(in,n)); wbe(o+12,n); wbe(o+16,cl);
  FILE*f=fopen(argv[3],"wb");fwrite(o,1,0x180+cl,f);fclose(f); fprintf(stderr,"compressed %ld -> %d\n",n,cl); return 0; }

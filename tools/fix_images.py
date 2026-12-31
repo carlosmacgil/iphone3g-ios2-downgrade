@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Post-process the IPSW made by xpwn's `ipsw` tool.
-usage: fix_images.py stock_dir custom_dir out_dir partition_size_mib"""
+usage: fix_images.py stock_dir custom_dir out_dir partition_size_mib ramdisk ramdisk_key dt_key dt_function_offset"""
 import struct, subprocess, sys
-stock, custom, out, size = sys.argv[1:5]
-DT_KEY = ('f60dc6fbebd1c95dbbed418a427a8175', '8271a7a08c5f50369bbad5345dcf9311')
-RD_KEY = ('da010f69b0e2034b4ce7b7c90b63bad5', '29ff3d43c4001b978963dee437e25386')
+stock, custom, out, size, ramdisk, rd_key, dt_key, dt_function = sys.argv[1:9]
+DT_KEY = dt_key.split(':')
+RD_KEY = rd_key.split(':')
 VERBOSE_OLD = b'rd=md0 nand-enable-reformat=1 -progress'
 VERBOSE_NEW = b'rd=md0 nand-enable-reformat=1 -v       '
 
@@ -23,21 +23,21 @@ def write(name, data):
 img = bytearray(read(f'{stock}/DeviceTree.n82ap.img3'))
 n = struct.unpack('<I', img[28:32])[0] // 16 * 16
 tree = bytearray(aes('-d', DT_KEY, bytes(img[32:32 + n])))
-for off, old, new in ((0x30, b'secure', b'xxxxxx'), (0x3398, b'function', b'xxxxxxxx')):
+for off, old, new in ((0x30, b'secure', b'xxxxxx'), (int(dt_function, 16), b'function', b'xxxxxxxx')):
     assert tree[off:off + len(old)] == old, 'unexpected DeviceTree'
     tree[off:off + len(old)] = new
 img[32:32 + n] = aes('-e', DT_KEY, bytes(tree))
 write('DeviceTree.n82ap.img3', img)
 
 # 2. Restore ramdisk: system partition size
-img = bytearray(read(f'{custom}/018-4443-16.dmg'))
+img = bytearray(read(f'{custom}/{ramdisk}'))
 n = struct.unpack('<I', img[28:32])[0]
 assert n % 16 == 0
 rd = aes('-d', RD_KEY, bytes(img[32:32 + n]))
 old = b'<integer>500</integer>'
 assert rd.count(old) == 1, 'unexpected ramdisk options'
 img[32:32 + n] = aes('-e', RD_KEY, rd.replace(old, b'<integer>%d</integer>' % int(size)))
-write('018-4443-16.dmg', img)
+write(ramdisk, img)
 
 # 3. Verbose restore boot, so a hang can be diagnosed from the screen
 for name in ('iBSS', 'iBEC'):

@@ -1,5 +1,5 @@
 /* Show the USB configurations of an iPhone 3G (05ac:1292); with "set", select the one that has the
- * Apple mux interface (255/254/2). macOS usbmuxd does not do it for 2.2.1 in restore mode. */
+ * Apple mux interface (255/254/2). macOS usbmuxd does not do it for 2.x in restore mode. If the current configuration cannot be read, nothing is changed. */
 #include <libusb-1.0/libusb.h>
 #include <stdio.h>
 int main(int argc, char **argv) {
@@ -23,7 +23,9 @@ int main(int argc, char **argv) {
         }
         libusb_device_handle *h; ret = libusb_open(list[i], &h);
         if (ret) { printf("open: %s\n", libusb_error_name(ret)); break; }
-        libusb_get_configuration(h, &cur); printf("current %d, mux %d\n", cur, mux);
+        ret = libusb_get_configuration(h, &cur);
+        if (ret) { printf("get configuration: %s\n", libusb_error_name(ret)); libusb_close(h); break; }
+        printf("current %d, mux %d\n", cur, mux);
         if (argc > 1 && mux > 0 && mux != cur) { ret = libusb_set_configuration(h, mux); printf("set %d: %s\n", mux, libusb_error_name(ret)); }
         libusb_close(h); break;
     }

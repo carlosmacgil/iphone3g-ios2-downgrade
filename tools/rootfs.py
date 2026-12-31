@@ -1,10 +1,10 @@
 # Starts from Apple's own (decrypted) UDIF and rewrites only the chunks touched by the patched files, keeping its layout.
-# iPhone OS 2.2.1 asr segfaults on UDIFs rebuilt from scratch. Usage: rootfs.py encrypted.dmg raw.dmg patched_dir original_dir key_hex out.dmg
+# The iPhone OS 2.x asr segfaults on UDIFs rebuilt from scratch. Usage: rootfs.py encrypted.dmg raw.dmg patched_dir original_dir key_hex out.dmg file...
 import sys,struct,hmac,hashlib,subprocess,plistlib,zlib,base64,re,array
 enc,rawf,new,old,key,out=sys.argv[1:7]; K=bytes.fromhex(key)
 raw=bytearray(open(rawf,'rb').read()); vh=raw[1024:1536]; assert vh[:2]==b'HX'; bsz=struct.unpack('>I',vh[40:44])[0]; print('HFS block size',bsz)
 touched=set()
-for f in('private/etc/fstab','System/Library/Lockdown/Services.plist','usr/libexec/lockdownd','System/Library/Caches/com.apple.kernelcaches/kernelcache.s5l8900x'):
+for f in sys.argv[7:]:
   a=open(old+'/'+f,'rb').read(); b=open(new+'/'+f,'rb').read(); nb=(len(a)+bsz-1)//bsz; assert len(b)<=nb*bsz,f
   # catalog record: logical size, clump, blocks, single extent
   hits=[]; pat=struct.pack('>Q',len(a)); p=raw.find(pat)
@@ -57,17 +57,20 @@ xml=repl(xml,H['Data'],D)
 L=[e for e in R['blkx'] if e['ID']=='5'][0]; Q=bytearray(L['Data'])
 for i,r in enumerate(runs(Q)): r[4]=len(data); Q[204+40*i:244+40*i]=struct.pack('>IIQQQQ',*r)
 xml=repl(xml,L['Data'],Q)
-a=array.array('I',bytes(raw)); a.byteswap(); c=0
-for w in a: c=(w+((c>>31)|((c<<1)&0xffffffff)))&0xffffffff
-s=c-(1<<32) if c>>31 else c
+def ck(b):
+  a=array.array('I',bytes(b)); a.byteswap(); c=0
+  for w in a: c=(w+((c>>31)|((c<<1)&0xffffffff)))&0xffffffff
+  return c
+sg=lambda c:c-(1<<32) if c>>31 else c
+c0=ck(oraw); c=ck(raw); s=sg(c); so=b'<integer>%d</integer>'%sg(c0)
 cs=[e for e in R['cSum'] if e['ID']=='2'][0]['Data']; xml=repl(xml,cs,cs[:-4]+struct.pack('<I',c))
-ns=[e for e in R['nsiz'] if e['ID']=='2'][0]['Data']; assert ns.count(b'<integer>838706680</integer>')==1
-nn=ns.replace(b'<integer>838706680</integer>',b'<integer>%d</integer>'%s)
+ns=[e for e in R['nsiz'] if e['ID']=='2'][0]['Data']; assert ns.count(so)==1,'cannot reproduce Apple checksum'
+nn=ns.replace(so,b'<integer>%d</integer>'%s)
 for m in re.finditer(rb'(<data>)(\s*)([A-Za-z0-9+/=\s]+?)(\s*</data>)',xml):
   if re.sub(rb'\s',b'',m[3])==b64(ns):
     w=len(m[3].split()[0]); e=b64(nn); xml=xml[:m.start(3)]+m[2].join(e[i:i+w] for i in range(0,len(e),w))+xml[m.end(3):]; break
 else: raise SystemExit('nsiz')
-R2=plistlib.loads(xml)['resource-fork']; assert R2['nsiz'][2]['Data']==nn
+R2=plistlib.loads(xml)['resource-fork']; assert [e for e in R2['nsiz'] if e['ID']=='2'][0]['Data']==nn,'nsiz'
 k[0x20:0x28]=struct.pack('>Q',len(data)); k[0x58:0x5c]=struct.pack('>I',zlib.crc32(data)); k[0xd8:0xe8]=struct.pack('>QQ',len(data),len(xml))
 k[0x168:0x16c]=struct.pack('>I',zlib.crc32(b''.join(e['Data'][72:76] for e in R2['blkx'])))
 open(out,'wb').write(bytes(data)+xml+bytes(k)); print('data',xo,'->',len(data),'xml',xl,'->',len(xml),'checksum',c)
